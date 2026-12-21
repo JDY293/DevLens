@@ -47,6 +47,7 @@
       startOnLoad: false,
       theme: "dark",
       securityLevel: "strict",
+      suppressErrorRendering: true,
       fontFamily: "inherit"
     });
   }
@@ -599,13 +600,30 @@ ${payload.text || "(첨부 이미지 분석 요청)"}`;
       return;
     }
 
+    const id = "mermaid-" + Date.now() + "-" + Math.floor(Math.random() * 1000);
+    const cleanupMermaidError = () => {
+      const errEl = document.getElementById("d" + id);
+      if (errEl) errEl.remove();
+      document.querySelectorAll('div[id^="dmermaid-"], svg[id^="mermaid-"]').forEach((node) => {
+        if (!node.closest("#mermaid-render")) node.remove();
+      });
+    };
+
     try {
-      const id = "mermaid-" + Date.now() + "-" + Math.floor(Math.random() * 1000);
+      if (typeof window.mermaid.parse === "function") {
+        const isValid = await window.mermaid.parse(cleanCode, { suppressErrors: true });
+        if (!isValid) {
+          throw new Error("Invalid Mermaid syntax");
+        }
+      }
       const { svg } = await window.mermaid.render(id, cleanCode);
+      cleanupMermaidError();
       target.innerHTML = svg; // Safe SVG returned by Mermaid in strict mode
+      target.className = "origin-top-left transition-transform inline-block min-w-full";
       target.style.transform = `scale(${currentZoom})`;
       document.getElementById("zoom-label").textContent = `${Math.round(currentZoom * 100)}%`;
     } catch {
+      cleanupMermaidError();
       target.textContent = "다이어그램 구문 오류로 렌더링하지 못했습니다. 우측 '소스' 버튼으로 원본 코드를 확인하세요.";
       target.className = "text-xs text-amber-300";
     }
