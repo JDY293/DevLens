@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const GEMINI_MODEL = "gemini-2.5-flash";
+  const GEMINI_MODEL = "gemini-3.5-flash-lite";
   const SERVER_ENDPOINT = "/api/analyze";
   const API_KEY_STORAGE = "DEVLENS_GEMINI_API_KEY";
   const DB_NAME = "DevLensDB";
