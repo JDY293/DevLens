@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DevLens — Understand Development Visually</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body class="bg-[#0a0e1a] text-slate-100 min-h-screen antialiased">
+  <div id="app" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-[#1f293d]">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-violet-600 flex items-center justify-center font-bold text-sm shadow-lg shadow-blue-500/20">DL</div>
+          <h1 class="text-xl font-bold tracking-tight text-white">DevLens</h1>
+        </div>
+        <p class="text-sm text-slate-400 mt-1">Understand Development Visually. 복잡한 코드와 기술 개념을 시각적으로 이해하세요.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-api-settings" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-[#161f33] border border-[#1f293d] hover:border-blue-500/50 text-slate-300 transition">
+          API 설정
+        </button>
+        <button id="btn-history-toggle" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-[#161f33] border border-[#1f293d] hover:border-violet-500/50 text-slate-300 transition">
+          학습 기록 (<span id="history-count">0</span>)
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Layout -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
+      <!-- Left: Input Panel -->
+      <section class="lg:col-span-5 space-y-4">
+        <div class="bg-[#111827] border border-[#1f293d] rounded-xl p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-slate-200">기술 입력</h2>
+            <select id="analysis-type" class="text-xs bg-[#161f33] border border-[#1f293d] rounded-lg px-2.5 py-1.5 text-slate-200 focus:outline-none focus:border-blue-500">
+              <option value="auto">자동 감지 (기본)</option>
+              <option value="concept">개념 설명</option>
+              <option value="code">코드 분석</option>
+              <option value="error">에러 분석</option>
+              <option value="architecture">시스템 아키텍처</option>
+              <option value="sql">데이터베이스 / SQL</option>
+            </select>
+          </div>
+
+          <textarea
+            id="input-text"
+            rows="8"
+            maxlength="12000"
+            placeholder="분석할 코드, 에러 메시지, SQL 쿼리, API 명세 또는 기술 질문을 입력하세요..."
+            class="w-full bg-[#0a0e1a] border border-[#1f293d] rounded-lg p-3 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 font-mono resize-y"
+          ></textarea>
+
+          <div class="flex items-center justify-between text-xs text-slate-400">
+            <span id="char-count">0 / 12,000</span>
+            <button id="btn-clear" class="hover:text-slate-200 transition">입력 지우기</button>
+          </div>
+
+          <!-- Image Upload -->
+          <div class="space-y-2">
+            <label class="block text-xs font-medium text-slate-400">스크린샷 / 다이어그램 이미지 (선택, 최대 5MB)</label>
+            <input id="image-input" type="file" accept="image/jpeg,image/png,image/webp" class="block w-full text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-medium file:bg-[#161f33] file:text-slate-200 hover:file:bg-[#1f293d] cursor-pointer" />
+            <div id="image-preview-wrap" class="hidden relative mt-2 rounded-lg overflow-hidden border border-[#1f293d]">
+              <img id="image-preview" alt="미리보기" class="max-h-48 w-full object-contain bg-[#0a0e1a]" />
+              <button id="btn-remove-image" class="absolute top-2 right-2 bg-black/70 hover:bg-black text-white text-xs px-2 py-1 rounded">제거</button>
+            </div>
+          </div>
+
+          <button id="btn-analyze" class="w-full py-2.5 px-4 rounded-lg bg-gradient-to-r from-blue-600 to-violet-600 hover:from-blue-500 hover:to-violet-500 text-white text-sm font-semibold transition flex items-center justify-center gap-2 disabled:opacity-50">
+            <span>시각적 분석 시작</span>
+          </button>
+
+          <!-- Quick Examples -->
+          <div class="pt-2 border-t border-[#1f293d]">
+            <p class="text-xs text-slate-400 mb-2">빠른 시작 예제</p>
+            <div class="flex flex-wrap gap-1.5">
+              <button class="example-btn text-xs px-2.5 py-1 rounded-md bg-[#161f33] hover:bg-[#1f293d] border border-[#1f293d] text-slate-300 transition" data-example="spring">Spring REST 흐름</button>
+              <button class="example-btn text-xs px-2.5 py-1 rounded-md bg-[#161f33] hover:bg-[#1f293d] border border-[#1f293d] text-slate-300 transition" data-example="sql">Oracle SQL JOIN</button>
+              <button class="example-btn text-xs px-2.5 py-1 rounded-md bg-[#161f33] hover:bg-[#1f293d] border border-[#1f293d] text-slate-300 transition" data-example="error">NullPointerException</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Analysis Output Panel -->
+      <section class="lg:col-span-7 space-y-4">
+        <div id="output-empty" class="bg-[#111827] border border-[#1f293d] rounded-xl p-10 text-center">
+          <p class="text-slate-300 font-medium">분석할 내용을 입력하거나 예제를 선택하세요</p>
+          <p class="text-xs text-slate-500 mt-1">Mermaid.js 다이어그램, 단계별 설명, 핵심 개념, 후속 질문, 3문항 퀴즈가 생성됩니다.</p>
+        </div>
+
+        <div id="output-loading" class="hidden bg-[#111827] border border-[#1f293d] rounded-xl p-10 text-center space-y-3">
+          <div class="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <p class="text-sm text-slate-300">기술 구조를 분석하고 다이어그램을 생성하는 중...</p>
+        </div>
+
+        <div id="output-error" class="hidden bg-red-950/30 border border-red-900/50 rounded-xl p-4 text-sm text-red-200"></div>
+
+        <div id="output-result" class="hidden space-y-4">
+          <!-- Summary Card -->
+          <div class="bg-[#111827] border border-[#1f293d] rounded-xl p-5 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="res-topic" class="text-lg font-bold text-white"></h2>
+              <span id="res-difficulty" class="text-xs px-2.5 py-0.5 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30"></span>
+            </div>
+            <p id="res-summary" class="text-sm text-slate-300 leading-relaxed"></p>
+            <div id="res-concepts" class="flex flex-wrap gap-1.5 pt-2"></div>
+          </div>
+
+          <!-- Diagram Card -->
+          <div class="bg-[#111827] border border-[#1f293d] rounded-xl p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-slate-200">시각적 다이어그램</h3>
+              <div class="flex items-center gap-1.5">
+                <button id="btn-zoom-out" class="px-2 py-1 text-xs rounded bg-[#161f33] border border-[#1f293d] hover:bg-[#1f293d]">-</button>
+                <button id="btn-zoom-in" class="px-2 py-1 text-xs rounded bg-[#161f33] border border-[#1f293d] hover:bg-[#1f293d]">+</button>
+                <button id="btn-toggle-raw" class="px-2.5 py-1 text-xs rounded bg-[#161f33] border border-[#1f293d] hover:bg-[#1f293d]">소스 보기</button>
+              </div>
+            </div>
+            <div id="diagram-container" class="bg-[#0a0e1a] border border-[#1f293d] rounded-lg p-4 overflow-auto min-h-[200px]">
+              <div id="mermaid-render" class="origin-top-left transition-transform"></div>
+            </div>
+            <pre id="mermaid-raw" class="hidden bg-[#0a0e1a] border border-[#1f293d] rounded-lg p-3 text-xs text-slate-300 overflow-x-auto font-mono"></pre>
+          </div>
+
+          <!-- Steps Card -->
+          <div class="bg-[#111827] border border-[#1f293d] rounded-xl p-5 space-y-3">
+            <h3 class="text-sm font-semibold text-slate-200">단계별 설명</h3>
+            <div id="res-steps" class="space-y-3"></div>
+          </div>
+
+          <!-- Follow-up & Quiz -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="bg-[#111827] border border-[#1f293d] rounded-xl p-4 space-y-3">
+              <h3 class="text-sm font-semibold text-slate-200">후속 질문</h3>
+              <div class="flex gap-2">
+                <input id="followup-input" type="text" placeholder="더 궁금한 점을 입력하세요..." class="flex-1 bg-[#0a0e1a] border border-[#1f293d] rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-blue-500" />
+                <button id="btn-followup" class="px-3 py-1.5 text-xs rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium">질문</button>
+              </div>
+              <div id="followup-answer" class="text-xs text-slate-300 space-y-1"></div>
+            </div>
+            <div class="bg-[#111827] border border-[#1f293d] rounded-xl p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-semibold text-slate-200">이해도 퀴즈 (3문항)</h3>
+                <button id="btn-generate-quiz" class="px-2.5 py-1 text-xs rounded-lg bg-violet-600 hover:bg-violet-500 text-white font-medium">퀴즈 생성</button>
+              </div>
+              <div id="quiz-container" class="text-xs text-slate-300 space-y-3"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- History Drawer -->
+  <div id="history-drawer" class="hidden fixed inset-0 z-50 bg-black/60 flex justify-end">
+    <div class="w-full max-w-md bg-[#111827] border-l border-[#1f293d] h-full p-5 flex flex-col">
+      <div class="flex items-center justify-between pb-3 border-b border-[#1f293d]">
+        <h3 class="text-sm font-semibold text-white">학습 기록 (IndexedDB)</h3>
+        <button id="btn-history-close" class="text-xs text-slate-400 hover:text-white">닫기</button>
+      </div>
+      <div class="flex gap-2 my-3">
+        <input id="history-search" type="text" placeholder="주제 검색..." class="flex-1 bg-[#0a0e1a] border border-[#1f293d] rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-blue-500" />
+        <button id="btn-history-clear" class="px-2.5 py-1.5 text-xs rounded-lg bg-red-950/50 border border-red-900/50 text-red-300 hover:bg-red-900/50">전체 삭제</button>
+      </div>
+      <div id="history-list" class="flex-1 overflow-y-auto space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- API Settings Modal -->
+  <div id="api-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-[#111827] border border-[#1f293d] rounded-xl p-5 space-y-4">
+      <h3 class="text-sm font-semibold text-white">Gemini API 설정</h3>
+      <p class="text-xs text-slate-400">브라우저 테스트용 API 키를 입력하거나, 배포 환경에서는 서버리스 엔드포인트(`/api/analyze`)를 사용하세요.</p>
+      <input id="api-key-input" type="password" placeholder="AIza..." class="w-full bg-[#0a0e1a] border border-[#1f293d] rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-blue-500" />
+      <div class="flex justify-end gap-2">
+        <button id="btn-api-cancel" class="px-3 py-1.5 text-xs rounded-lg bg-[#161f33] text-slate-300">닫기</button>
+        <button id="btn-api-save" class="px-3 py-1.5 text-xs rounded-lg bg-blue-600 text-white font-medium">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
