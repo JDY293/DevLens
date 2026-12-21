@@ -52,6 +52,157 @@
     });
   }
 
+  /* ---------- Safe Markdown-to-DOM Renderer (No XSS) ---------- */
+  function appendInlineMarkdown(parent, text) {
+    const pattern = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+    let lastIndex = 0;
+    let match;
+    while ((match = pattern.exec(text)) !== null) {
+      if (match.index > lastIndex) {
+        parent.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+      }
+      const token = match[0];
+      if (token.startsWith("**") && token.endsWith("**")) {
+        const strong = document.createElement("strong");
+        strong.className = "font-semibold text-white";
+        strong.textContent = token.slice(2, -2);
+        parent.appendChild(strong);
+      } else if (token.startsWith("`") && token.endsWith("`")) {
+        const codeEl = document.createElement("code");
+        codeEl.className = "px-1.5 py-0.5 rounded bg-[#161f33] border border-[#1f293d] text-blue-200 text-[11px] font-mono";
+        codeEl.textContent = token.slice(1, -1);
+        parent.appendChild(codeEl);
+      }
+      lastIndex = pattern.lastIndex;
+    }
+    if (lastIndex < text.length) {
+      parent.appendChild(document.createTextNode(text.slice(lastIndex)));
+    }
+  }
+
+  function renderMarkdownInto(container, markdown) {
+    container.textContent = "";
+    const lines = String(markdown || "").replace(/\r\n/g, "\n").split("\n");
+    let i = 0;
+    let currentList = null;
+    let currentListType = null;
+
+    const flushList = () => {
+      if (currentList) {
+        container.appendChild(currentList);
+        currentList = null;
+        currentListType = null;
+      }
+    };
+
+    while (i < lines.length) {
+      const line = lines[i];
+      const trimmed = line.trim();
+
+      // Fenced code block
+      if (trimmed.startsWith("```")) {
+        flushList();
+        const lang = trimmed.slice(3).trim();
+        const codeLines = [];
+        i += 1;
+        while (i < lines.length && !lines[i].trim().startsWith("```")) {
+          codeLines.push(lines[i]);
+          i += 1;
+        }
+        const wrap = document.createElement("div");
+        wrap.className = "my-2 rounded-lg bg-[#111827] border border-[#1f293d] overflow-hidden";
+        if (lang) {
+          const badge = document.createElement("div");
+          badge.className = "px-2.5 py-1 text-[10px] text-slate-400 border-b border-[#1f293d] font-mono uppercase";
+          badge.textContent = lang;
+          wrap.appendChild(badge);
+        }
+        const pre = document.createElement("pre");
+        pre.className = "p-2.5 text-[11px] text-emerald-200 overflow-x-auto font-mono leading-relaxed";
+        pre.textContent = codeLines.join("\n");
+        wrap.appendChild(pre);
+        container.appendChild(wrap);
+        i += 1;
+        continue;
+      }
+
+      // Horizontal rule
+      if (/^---+$/.test(trimmed)) {
+        flushList();
+        const hr = document.createElement("hr");
+        hr.className = "my-2.5 border-[#1f293d]";
+        container.appendChild(hr);
+        i += 1;
+        continue;
+      }
+
+      // Empty line
+      if (!trimmed) {
+        flushList();
+        i += 1;
+        continue;
+      }
+
+      // Headings
+      const headingMatch = trimmed.match(/^(#{1,3})\s+(.*)$/);
+      if (headingMatch) {
+        flushList();
+        const level = headingMatch[1].length;
+        const h = document.createElement(level === 1 ? "h4" : level === 2 ? "h5" : "h6");
+        h.className = level === 1
+          ? "text-sm font-bold text-white mt-3 mb-1"
+          : "text-xs font-bold text-blue-200 mt-2.5 mb-1";
+        appendInlineMarkdown(h, headingMatch[2]);
+        container.appendChild(h);
+        i += 1;
+        continue;
+      }
+
+      // Unordered list
+      const ulMatch = line.match(/^\s*[*•-]\s+(.*)$/);
+      if (ulMatch) {
+        if (currentListType !== "ul") {
+          flushList();
+          currentList = document.createElement("ul");
+          currentList.className = "list-disc list-inside space-y-1 my-1.5 text-slate-300";
+          currentListType = "ul";
+        }
+        const li = document.createElement("li");
+        li.className = "leading-relaxed";
+        appendInlineMarkdown(li, ulMatch[1]);
+        currentList.appendChild(li);
+        i += 1;
+        continue;
+      }
+
+      // Ordered list
+      const olMatch = line.match(/^\s*\d+\.\s+(.*)$/);
+      if (olMatch) {
+        if (currentListType !== "ol") {
+          flushList();
+          currentList = document.createElement("ol");
+          currentList.className = "list-decimal list-inside space-y-1 my-1.5 text-slate-300";
+          currentListType = "ol";
+        }
+        const li = document.createElement("li");
+        li.className = "leading-relaxed";
+        appendInlineMarkdown(li, olMatch[1]);
+        currentList.appendChild(li);
+        i += 1;
+        continue;
+      }
+
+      // Normal paragraph
+      flushList();
+      const p = document.createElement("p");
+      p.className = "text-xs text-slate-300 leading-relaxed my-1";
+      appendInlineMarkdown(p, trimmed);
+      container.appendChild(p);
+      i += 1;
+    }
+    flushList();
+  }
+
   /* ---------- Utilities ---------- */
   function showToast(message) {
     const el = document.getElementById("toast");
@@ -777,8 +928,8 @@ ${payload.text || "(첨부 이미지 분석 요청)"}`;
     qEl.className = "font-semibold text-blue-300";
     qEl.textContent = `Q. ${question}`;
 
-    const aEl = document.createElement("p");
-    aEl.className = "text-slate-300 leading-relaxed whitespace-pre-line";
+    const aEl = document.createElement("div");
+    aEl.className = "text-slate-300 leading-relaxed space-y-1";
     aEl.textContent = "답변을 생성하는 중...";
 
     item.appendChild(qEl);
@@ -789,7 +940,7 @@ ${payload.text || "(첨부 이미지 분석 요청)"}`;
     try {
       const res = await callBackend("followup", { question, context: currentAnalysis });
       if (res && res.answer) {
-        aEl.textContent = res.answer;
+        renderMarkdownInto(aEl, res.answer);
       } else {
         aEl.textContent = `[데모 모드] '${currentAnalysis.topic}'의 핵심 개념(${(currentAnalysis.coreConcepts || []).join(", ") || "기본 원리"})을 기준으로 살펴보면, 질문하신 '${question}'에 대한 상세 AI 답변은 API 설정 또는 Vercel 서버리스 배포 후 실시간으로 생성됩니다.`;
       }
